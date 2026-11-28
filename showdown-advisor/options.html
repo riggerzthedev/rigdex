@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>National Dex advisor data</title>
+<style>body{font:16px/1.5 system-ui;max-width:48rem;margin:3rem auto;padding:0 1rem}input,button{font:inherit;margin:4px}input[type=url]{width:min(95%,38rem)}li{margin:.5rem 0}</style></head>
+<body><h1>National Dex advisor data</h1>
+<p>Import a Smogon Gen 9 National Dex chaos JSON by URL or from disk. Each source contributes equally to a species’ move and ability frequencies. Imports stay in this browser and update open battle tabs.</p>
+<form id="remote"><label>Smogon archive URL<br><input required type="url" id="url" placeholder="https://www.smogon.com/stats/YYYY-MM/chaos/gen9nationaldex-1760.json"></label><button>Import URL</button></form>
+<p><label>Import local files <input type="file" accept=".json,application/json" id="files" multiple></label></p>
+<p id="status" role="status"></p><h2>Active sources</h2><ul id="sources"></ul>
+<script src="data.js"></script><script src="options.js"></script></body></html>
