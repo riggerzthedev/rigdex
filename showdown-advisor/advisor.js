@@ -6,7 +6,7 @@
   const stage = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
   const types = pokemon => pokemon.getTypes().flat().filter(Boolean);
   let formats = {}, profiles = {};
-  let cachedKey = '', lab, scenario = 0, latest, leadCache, activeBattle, published = '';
+  let cachedKey = '', lab, scenario = 0, latest, leadCache, battleRoot;
   window.addEventListener('natdex-advisor-data', event => {
     if (typeof event.detail === 'string') {
       formats = JSON.parse(event.detail);
@@ -48,13 +48,14 @@
     if (battle.gameType !== 'singles' || room.choice?.done || room.choice?.waiting ||
         room.choices?.alreadySwitchingIn?.length || room.choices?.serializedChoice) return '';
     // The request can arrive before Showdown has animated the public preview.
-    const enemySide = request.side?.id === 'p2' ? 'p1' : 'p2';
+    const playerSide = request.side?.id || room.side || battle.mySide?.sideid;
+    const enemySide = playerSide === 'p2' ? 'p1' : 'p2';
     const loggedRoster = (battle.stepQueue || []).filter(line => line.startsWith('|poke|' + enemySide + '|'))
       .map(line => line.split('|')[3]?.split(',')[0]);
     const renderedRoster = (battle.farSide?.pokemon || []).map(p => p.speciesForme);
     const roster = loggedRoster.length >= renderedRoster.length ? loggedRoster : renderedRoster;
-    if (!roster.length) return 'Rigdex · waiting for the opponent’s team preview';
-    const previewKey = JSON.stringify([key, request.side?.pokemon, roster]);
+    const team = request.side?.pokemon || battle.myPokemon || [];
+    const previewKey = JSON.stringify([key, team.map(p=>[p.details,p.speciesForme,p.item,p.moves,p.stats?.spe]), roster]);
     if (leadCache?.key === previewKey) return leadCache.advice;
     const opponents = roster.map(preview => {
       const species = battle.dex.species.get(preview?.replace(/-\*$/, '') || '');
@@ -65,7 +66,6 @@
         .filter(({move}) => move.exists && move.category !== 'Status' && move.basePower);
       return {species, moves};
     }).filter(Boolean);
-    if (!opponents.length) return 'Rigdex · could not identify the opposing team';
 
     function pressure(move, attacker, defender) {
       const effectiveness = matchup(move.type, defender.types);
@@ -74,9 +74,9 @@
     }
 
     let best;
-    for (const pokemon of request.side?.pokemon || []) {
+    for (const pokemon of team) {
       if (pokemon.condition === '0 fnt' || pokemon.condition?.endsWith(' fnt')) continue;
-      const species = battle.dex.species.get(pokemon.details?.split(',')[0] || '');
+      const species = battle.dex.species.get(pokemon.speciesForme || pokemon.details?.split(',')[0] || '');
       if (!species.exists) continue;
       const moves = (pokemon.moves || []).map(m => battle.dex.moves.get(m)).filter(m => m.exists);
       const damaging = moves.filter(m => m.category !== 'Status' && m.basePower);
@@ -91,19 +91,21 @@
         const faster = speed > 2 * foe.baseStats.spe + 99;
         return {name: foe.name, attack, score: attack - Math.min(300, threat) * .7 + (faster ? 22 : 0)};
       });
-      const worst = matchups.reduce((a, b) => a.score <= b.score ? a : b);
-      const average = matchups.reduce((sum, m) => sum + m.score, 0) / matchups.length;
-      const score = .7 * average + .3 * worst.score + (utility ? 22 : 0) + (item === 'focussash' ? 15 : 0);
+      const worst = matchups.reduce((a, b) => !a || b.score < a.score ? b : a, null);
+      const average = matchups.reduce((sum, m) => sum + m.score, 0) / (matchups.length || 1);
+      const score = .7 * average + .3 * (worst?.score || 0) + (utility ? 22 : 0) +
+        (item === 'focussash' ? 15 : 0) + (matchups.length ? 0 : speed / 15);
       if (!best || score > best.score) best = {species, utility, item, matchups, worst, score};
     }
-    if (!best) return 'Rigdex · could not identify your lead options';
+    if (!best) return 'Waiting for Showdown to send your lead options.';
     const covered = best.matchups.filter(m => m.attack >= 120).length;
     const reasons = [];
     if (best.utility) reasons.push(openingMoves[best.utility.id] + ' gives you an opening option');
     if (best.item === 'focussash') reasons.push('Focus Sash offers insurance at full HP');
     if (covered) reasons.push('strong move coverage into ' + covered + ' of ' + opponents.length + ' shown opponents');
-    if (!reasons.length) reasons.push('best overall matchup score against the shown team');
-    if (best.worst.score < 0) reasons.push('watch for ' + best.worst.name + ' as a lead');
+    if (!opponents.length) reasons.push('provisional pick based on Speed and opening options while the opposing team loads');
+    else if (!reasons.length) reasons.push('best overall matchup score against the shown team');
+    if (best.worst?.score < 0) reasons.push('watch for ' + best.worst.name + ' as a lead');
     const advice = 'Suggested lead · ' + best.species.name + ' — ' + reasons.join(' · ');
     leadCache = {key: previewKey, advice};
     return advice;
@@ -191,31 +193,35 @@
 
   function suggest() {
     latest = undefined;
-    activeBattle = undefined;
+    battleRoot = undefined;
     const modern = typeof PS !== 'undefined' ? PS : null;
     const classic = window.app;
     const pathKey = (location.pathname.slice(1) || location.hash.slice(1)).replace(/\/$/, '');
     const visibleKeys = [modern?.room?.id, modern?.baseRoom?.id, classic?.curRoom?.id, classic?.curSideRoom?.id,
-      pathKey, modern?.leftPanel?.id, modern?.rightPanel?.id];
+      pathKey, modern?.leftPanel?.id, modern?.rightPanel?.id,
+      ...Array.from(document.querySelectorAll('[id^="room-battle-"]'),el=>el.id.slice(5))];
     let key, format, room, root;
     for (const candidate of new Set(visibleKeys)) {
       const match = /^battle-(gen([1-9])[a-z0-9]+)-/.exec(candidate || '');
       if (!match) continue;
       const battleRoom = modern?.rooms?.[candidate] || classic?.rooms?.[candidate];
-      if (!battleRoom?.request?.side || battleRoom.battle?.ended) continue;
-      const element = document.getElementById('room-' + candidate) || battleRoom.el;
+      const element = document.getElementById('room-' + candidate) || battleRoom?.el;
       if (!element?.getClientRects().length) continue;
       [key, format, room, root] = [candidate, match, battleRoom, element];
       break;
     }
-    if (!room) return '';
-    activeBattle = key;
+    if (!root) return '';
+    battleRoot = root;
     profiles = formats[format[1]] || {};
     NatDexLab.setGeneration(Number(format[2]));
     const battle = room?.battle;
     const request = room?.request;
-    if (!request || request.wait || battle?.ended || !['singles','doubles'].includes(battle?.gameType)) return '';
-    if (request.teamPreview || request.requestType === 'team') return suggestLead(battle, request, room, key);
+    if (battle?.ended) return 'Battle finished.';
+    if (!request && !battle?.myPokemon?.length) return 'Waiting for Showdown to send your battle controls.';
+    const leadButton = root.querySelector('button[name="chooseTeamPreview"]:not(:disabled)');
+    if (battle && (request?.teamPreview || request?.requestType === 'team' || leadButton))
+      return suggestLead(battle, request || {}, room, key) || 'Lead selected. Waiting for the next decision.';
+    if (!request || request.wait || !['singles','doubles'].includes(battle?.gameType)) return '';
     if (!request.active) return '';
     const buttons = [...root.querySelectorAll('button.movebutton, button[name="chooseMove"]')]
       .filter(b => b.getClientRects().length && !b.disabled && !b.classList.contains('disabled') && b.getAttribute('aria-disabled') !== 'true');
@@ -232,7 +238,8 @@
     const foe = opponents[Number(target.value) || 0];
     const server = request.side?.pokemon?.filter(p => p.active)[slot];
     if (!own || !foe || !server || !buttons.length) return '';
-    const stateKey=JSON.stringify([key,slot,target.value,battle.turn,battle.stepQueue?.length,server,foe.speciesForme,foe.hp,own.hp,
+    const stateKey=JSON.stringify([key,slot,target.value,battle.turn,battle.stepQueue?.length,
+      server.details,server.condition,server.stats,server.item,server.ability,foe.speciesForme,foe.hp,own.hp,
       foe.item,foe.ability,foe.boosts,own.boosts,battle.weather,battle.pseudoWeather,buttons.map(b=>b.textContent)]);
     if (cachedKey!==stateKey) {
       lab=NatDexLab.inspect(battle,own,foe,server,profiles);
@@ -301,12 +308,15 @@
     return best ? doublesLabel+'Suggested move · ' + best.label + ' — ' + best.reason : 'No clear move recommendation';
   }
 
-  const panel = document.createElement('aside');
-  panel.setAttribute('aria-live', 'polite');
-  panel.style.cssText = 'position:fixed;bottom:8px;right:8px;z-index:9999;max-width:min(460px,85vw);max-height:48vh;overflow:auto;padding:8px 12px;background:#192a38;color:white;border-radius:6px;font:14px system-ui';
-  const headline=document.createElement('div');
-  const details=document.createElement('details'), summary=document.createElement('summary');
-  summary.textContent='Battle calculator';
+  const panel = document.createElement('details');
+  panel.className = 'rigdex-dock';
+  panel.open = true;
+  const summary = document.createElement('summary');
+  summary.textContent = 'Rigdex Calculator';
+  summary.title = 'Collapse to show the battle chat';
+  const headline = document.createElement('p');
+  headline.setAttribute('role', 'status');
+  const details = document.createElement('div');
   const chooser=document.createElement('select');
   const target=document.createElement('select');
   target.setAttribute('aria-label','Opposing Pokémon for doubles calculation');
@@ -314,15 +324,10 @@
   chooser.setAttribute('aria-label','Opponent item, ability and EV spread scenario');
   chooser.style.maxWidth='100%';
   const report=document.createElement('div');
-  report.style.whiteSpace='pre-line';
-  details.append(summary,target,chooser,report); panel.append(headline,details);
+  details.append(target,chooser,report);
+  panel.append(summary,headline,details);
   chooser.onchange=()=>{scenario=Number(chooser.value);refresh();};
-  window.addEventListener('rigdex-calculator-scenario', event => {
-    const selected = event.detail;
-    if (!latest || !Number.isInteger(selected) || selected < 0 || selected >= Math.min(20,lab.rows.length)) return;
-    scenario = selected;
-    refresh();
-  });
+  let renderedReport = '';
   function display() {
     const {foe,outgoing,incoming,possibleSwitches,roster}=latest;
     const options=lab.rows.slice(0,20).map(row=>
@@ -334,53 +339,74 @@
     }
     chooser.value=String(scenario);
     const fmt=r=>r.map(v=>v.toFixed(1)).join('–')+'%';
-    const text=[
+    const info=[
       'Opponent scenario · '+foe.speciesForme,
       'Revealed item: '+(foe.item || (foe.prevItem ? 'previously '+foe.prevItem : 'unknown')),
       'Revealed ability: '+(foe.ability || foe.baseAbility || 'unknown'),
       'EV order: HP / Atk / Def / SpA / SpD / Spe',
       'Damage observations used: '+lab.used+' of '+lab.observations.length,
       ...lab.observations.slice(-3).map(o=>'Turn '+o.snap.turn+' · '+o.name+' · '+o.loss.toFixed(1)+'% '+(o.incoming?'taken':'dealt')),
-      ...(possibleSwitches.length ? ['Possible switch-ins · '+possibleSwitches.map(p=>p.name).join(' / ')] : []),
-      '', 'Estimated damage for your options (% of opponent max HP)',...outgoing.map(([m,r])=>m+'  '+fmt(r)),
-      '', 'Estimated opponent damage (% of your max HP)',...incoming.map(([m,r,seen])=>m+'  '+fmt(r)+(seen?' · seen':' · predicted')),
-      '', 'Opponent team · likely items',
-      ...roster.map(p=>{
+      ...(possibleSwitches.length ? ['Possible switch-ins · '+possibleSwitches.map(p=>p.name).join(' / ')] : [])
+    ];
+    const sections = [
+      ['Your moves · damage',outgoing.map(([m,r])=>[m,fmt(r)])],
+      ['Opponent moves · damage',incoming.map(([m,r,seen])=>[m+(seen?' · seen':' · predicted'),fmt(r)])],
+      ['Opponent team · likely items',roster.map(p=>{
         const choices=NatDexLab.best(profiles[id(p.speciesForme)]?.items,2);
-        return p.speciesForme+' · '+(p.item || (p.prevItem?'lost '+p.prevItem:choices.map(([k,v])=>NatDexLab.label('items',k)+' '+Math.round(v*100)+'%').join(', ')) || 'unknown');
-      })
-    ].join('\n');
-    if(report.textContent!==text) report.textContent=text;
+        return [p.speciesForme,p.item || (p.prevItem?'lost '+p.prevItem:choices.map(([k,v])=>NatDexLab.label('items',k)+' '+Math.round(v*100)+'%').join(', ')) || 'unknown'];
+      })]
+    ];
+    const contentKey = JSON.stringify([info,sections]);
+    if (renderedReport === contentKey) return;
+    renderedReport = contentKey;
+    const notes = document.createElement('p');
+    for (const line of info) notes.append(document.createTextNode(line),document.createElement('br'));
+    report.replaceChildren(notes);
+    for (const [title,rows] of sections) {
+      if (!rows.length) continue;
+      const section = document.createElement('section');
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      const table = document.createElement('table');
+      for (const [label,value] of rows) {
+        const row = table.insertRow();
+        const name = document.createElement('th');
+        name.scope = 'row';
+        name.textContent = label;
+        row.append(name);
+        row.insertCell().textContent = value;
+      }
+      section.append(heading,table);
+      report.append(section);
+    }
   }
   function refresh() {
     let advice = '';
-    try { advice = suggest(); }
+    try {
+      advice = suggest();
+      if (latest) display();
+    }
     catch (error) {
       if (!refresh.warned) console.warn('Rigdex Move Advisor:', error);
       refresh.warned = true;
-      advice = activeBattle ? 'Rigdex · could not read the current battle decision' : '';
+      latest = undefined;
+      advice = 'Rigdex could not read the current battle decision.';
     }
-    if (latest) display();
-    const snapshot = activeBattle ? JSON.stringify({
-      battle:activeBattle,
-      advice:advice || 'Waiting for your next decision in Showdown',
-      report:latest ? report.textContent : '',
-      scenarios:latest ? JSON.parse(chooser.dataset.options) : [],
-      scenario
-    }) : '';
-    if (snapshot !== published) {
-      window.dispatchEvent(new CustomEvent('rigdex-calculator-update',{detail:snapshot || null}));
-      published = snapshot;
+    if (!battleRoot) { panel.remove(); return; }
+    if (panel.parentElement !== battleRoot) {
+      details.hidden = true;
+      panel.open = true;
+      battleRoot.append(panel);
     }
-    if (!advice) { panel.remove(); return; }
+    panel.classList.toggle('is-narrow', battleRoot.clientWidth < 900);
+    if (latest) details.hidden = false;
+    if (advice.startsWith('Suggested lead')) details.hidden = true;
+    advice ||= 'Waiting for your next decision.';
     if (headline.textContent !== advice) headline.textContent = advice;
-    details.hidden = !latest;
-    if (!panel.isConnected) document.body.append(panel);
   }
-  window.addEventListener('rigdex-calculator-ready', () => { published = ''; refresh(); });
   if (typeof MutationObserver !== 'undefined') {
     new MutationObserver(records => {
-      if (records.some(record=>record.target.closest?.('[id^="room-battle-"]'))) refresh();
+      if (records.some(record=>!panel.contains(record.target) && record.target.closest?.('[id^="room-battle-"]'))) refresh();
     }).observe(document,{childList:true,subtree:true});
   }
   setInterval(refresh, 400);

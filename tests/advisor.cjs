@@ -73,39 +73,46 @@ test('a side-panel battle recommends a lead from preview protocol before active 
     choice:{done:0}
   };
   const buttons = [];
+  const root = {clientWidth:1100,getClientRects:()=>[{}],querySelector:()=>null,querySelectorAll:()=>buttons,
+    append(panel) { panel.parentElement=this; }};
   let refresh;
-  let snapshot;
   Object.assign(context,{
     console,
     location:{pathname:'/',hash:''},
-    window:{app:{curSideRoom:{id:roomId},rooms:{[roomId]:room}},addEventListener() {},
-      dispatchEvent(event) { if (event.type==='rigdex-calculator-update') snapshot=JSON.parse(event.detail); }},
-    CustomEvent:class {constructor(type, options) {this.type=type;this.detail=options.detail;}},
+    window:{app:{rooms:{[roomId]:room}},addEventListener() {}},
     setInterval(callback) { refresh=callback; },
     document:{
       createElement(tag) {
-        const element = {tag,style:{},dataset:{},append() {},replaceChildren() {},setAttribute() {},
-          remove() { this.isConnected=false; }};
+        const element = {tag,style:{},dataset:{},classList:{toggle() {}},
+          append(...children) { this.children.push(...children); },
+          children:[],replaceChildren(...children) { this.children=children; },setAttribute() {},
+          insertRow() { const row={append() {},insertCell:()=>({})}; this.append(row); return row; },
+          remove() { this.parentElement=null; }};
         elements.push(element);
         return element;
       },
-      getElementById:id=>id==='room-'+roomId ? {getClientRects:()=>[{}],querySelectorAll:()=>buttons} : null,
-      body:{append(panel) { panel.isConnected=true; }}
+      createTextNode:text=>text,
+      querySelectorAll:()=>[{id:'room-'+roomId}],
+      getElementById:id=>id==='room-'+roomId ? root : null
     },
     Option:class {}
   });
   vm.runInContext(read('advisor.js'),context);
   refresh();
-  assert.match(elements[1].textContent,/waiting for the opponent/);
+  const [dock,,headline,details,,,report] = elements;
+  assert.match(headline.textContent,/Suggested lead · Keldeo.*provisional/);
+  assert.equal(dock.parentElement,root);
+  assert.ok(dock.open);
   room.battle.stepQueue.push('|poke|p1|Garchomp, M|','|poke|p2|Melmetal|');
+  const lead = room.request.side.pokemon[1];
+  lead.clientBackReference = room;
   refresh();
-  assert.match(elements[1].textContent,/Suggested lead · Keldeo/);
-  assert.equal(snapshot.advice,elements[1].textContent);
-  assert.ok(elements[0].isConnected);
-  assert.ok(elements[2].hidden);
+  assert.match(headline.textContent,/Suggested lead · Keldeo.*shown opponent/);
+  assert.ok(details.hidden);
   room.choice.done=1;
   refresh();
-  assert.equal(elements[0].isConnected,false);
+  assert.equal(dock.parentElement,root);
+  assert.match(headline.textContent,/Lead selected/);
 
   const player = {active:true,condition:'461/461',stats:{atk:256,def:166,spa:166,spd:256,spe:96}};
   const nearSide = {sideid:'p2',active:[]}, farSide = {sideid:'p1',active:[]};
@@ -119,43 +126,7 @@ test('a side-panel battle recommends a lead from preview protocol before active 
   for (const cmd of ['/move 1','/move 2']) buttons.push({dataset:{cmd},getClientRects:()=>[{}],
     getAttribute:()=>null,classList:{contains:()=>false}});
   refresh();
-  assert.match(snapshot.advice,/Will-O-Wisp.*physical attacker/);
-  assert.match(snapshot.report,/Possible switch-ins · Gholdengo/);
-  assert.match(snapshot.report,/Tackle/);
-});
-
-test('calculator tab opens once and is reused across battles',async()=>{
-  let onMessage, createCount = 0;
-  const values = {};
-  const chrome = {
-    runtime:{onMessage:{addListener(listener) { onMessage=listener; }},getURL:path=>'chrome-extension://rigdex/'+path},
-    tabs:{
-      async create(options) {
-        assert.equal(options.openerTabId,17);
-        assert.equal(options.active,false);
-        createCount++;
-        return {id:42};
-      },
-      async get(id) { assert.equal(id,42); return {id}; }
-    },
-    storage:{session:{
-      async get(key) { return {[key]:values[key]}; },
-      async set(entries) { Object.assign(values,entries); }
-    }}
-  };
-  vm.runInNewContext(read('calculator-tab-worker.js'),{chrome,console});
-  function update(view) {
-    return new Promise(resolve=>onMessage({type:'rigdex-calculator-update',snapshot:view && JSON.stringify(view)},
-      {frameId:0,tab:{id:17},url:'https://play.pokemonshowdown.com/'},resolve));
-  }
-  const first = {battle:'battle-gen9nationaldex-123',advice:'Suggested lead',report:''};
-  await update(first);
-  await update({...first,advice:'Suggested move',report:'Damage range'});
-  await update({...first,advice:'Waiting'});
-  assert.equal(values['calculator:17'].view.report,'Damage range');
-  await update(null);
-  assert.ok(values['calculator:17'].paused);
-  await update({...first,battle:'battle-gen9nationaldex-124'});
-  assert.equal(createCount,1);
-  assert.equal(values['calculator:17'].view.report,'');
+  assert.match(headline.textContent,/Will-O-Wisp.*physical attacker/);
+  assert.ok(report.children[0].children.includes('Possible switch-ins · Gholdengo'));
+  assert.equal(details.hidden,false);
 });

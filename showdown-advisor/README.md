@@ -2,9 +2,9 @@
 
 In Chrome or Edge, open the extensions manager, enable Developer mode, select **Load unpacked**, and choose this folder. Refresh Pokémon Showdown and open a Gen 9 National Dex singles battle. At team preview, **Suggested lead** weighs your moves, Speed, and opening utility against the shown roster and estimates likely opposing moves from the format's usage data. **Suggested move** appears when your move buttons are visible. You select the lead and submit each move.
 
-Expand **Battle calculator** for outgoing and incoming damage as percentages of maximum HP. Select an opponent scenario to compare items, abilities, natures and EVs. The default scenario is the highest-scoring current estimate. The team preview lists likely items for each visible opponent. Seen moves are labeled separately from statistical predictions.
+In the battle room, **Rigdex Calculator** opens along the right edge and shows the lead during team preview. Select its header to collapse it and see the battle chat. On narrow battle rooms, the calculator docks at the bottom right. An early lead pick uses your team's opening options until Showdown publishes the opposing roster.
 
-When a player battle opens, Rigdex also opens a **Rigdex Battle Calculator** browser tab in the background. Open it alongside Showdown to see live advice and select an opponent scenario. It stays open with the last damage report when you leave the battle. The same Showdown browser tab reuses its calculator for subsequent battles.
+The calculator shows outgoing and incoming damage as percentages of maximum HP. Select an opponent scenario to compare items, abilities, natures and EVs. The default scenario is the highest-scoring current estimate. Seen moves are labeled separately from statistical predictions.
 
 Move advice weighs the current matchup, useful status moves, entry hazards, recovery, pivots, and visible bench Pokémon that resist the active Pokémon's types. The switch-in list is a matchup estimate. It uses the opponent's visible roster and does not assign a predicted switch probability.
 

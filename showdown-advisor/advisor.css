@@ -1,0 +1,47 @@
+.rigdex-dock {
+  position: absolute;
+  z-index: 12;
+  inset: 0 0 0 auto;
+  width: min(max(260px, 30%), 430px, calc(100% - 640px));
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 12px;
+  border-left: 1px solid #577674;
+  background: #102728;
+  color: #e7f5ef;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.rigdex-dock summary { cursor: pointer; font-weight: 700; }
+.rigdex-dock summary small { font-weight: 400; opacity: .82; }
+.rigdex-dock [role="status"] {
+  margin: 12px 0;
+  padding: 10px;
+  border-radius: 6px;
+  background: #20413f;
+  font-weight: 600;
+}
+.rigdex-dock select {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  font: inherit;
+}
+.rigdex-dock [hidden] { display: none; }
+.rigdex-dock section { margin: 12px 0; }
+.rigdex-dock h3 { margin: 0 0 4px; color: #9fe1cc; font-size: .9rem; }
+.rigdex-dock table { border-collapse: collapse; width: 100%; }
+.rigdex-dock th, .rigdex-dock td { text-align: left; padding: 4px 2px; }
+.rigdex-dock td { text-align: right; font-variant-numeric: tabular-nums; }
+.rigdex-dock tr + tr { border-top: 1px solid #31504d; }
+.rigdex-dock.is-narrow {
+  inset: auto 0 0 auto;
+  width: min(100%, 390px);
+  max-height: 43%;
+  border: 1px solid #577674;
+  border-radius: 8px 0 0 0;
+}
+.rigdex-dock:not([open]) {
+  inset: auto 0 0 auto;
+  width: auto;
+  border-radius: 8px 0 0 0;
+}

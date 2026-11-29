@@ -1,8 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rigdex Move Advisor",
-  "version": "0.3.2",
-  "background": {"service_worker": "calculator-tab-worker.js"},
+  "version": "0.3.3",
   "permissions": ["storage"],
   "host_permissions": ["https://www.smogon.com/stats/*"],
   "options_ui": {"page": "options.html", "open_in_tab": true},
@@ -18,6 +17,7 @@
     "run_at": "document_start"
   }, {
     "matches": ["https://play.pokemonshowdown.com/*"],
+    "css": ["advisor.css"],
     "js": ["data.js", "bridge.js"],
     "run_at": "document_idle"
   }]
