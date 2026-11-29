@@ -5,10 +5,10 @@
   const hp = pokemon => pokemon.hp / pokemon.maxhp;
   const stage = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
   const types = pokemon => pokemon.getTypes().flat().filter(Boolean);
-  let profiles = {};
+  let formats = {}, profiles = {};
   let cachedKey = '', lab, scenario = 0, latest;
   window.addEventListener('natdex-advisor-data', event => {
-    if (typeof event.detail === 'string') { profiles = JSON.parse(event.detail); cachedKey=''; }
+    if (typeof event.detail === 'string') { formats = JSON.parse(event.detail); cachedKey=''; }
   });
   const absorbs = {
     Ground: ['levitate'], Water: ['waterabsorb', 'stormdrain', 'dryskin'],
@@ -18,15 +18,15 @@
 
   function rate(move, battle, own, foe, server, dex) {
     const remaining = hp(own);
-    const hazards = battle.mySide.sideConditions || {};
+    const hazards = own.side.sideConditions || {};
     const boosts = own.boosts || {};
     const ability = id(foe.ability || foe.baseAbility);
     const opponent = profiles[id(foe.speciesForme)];
     const immunity = absorbs[move.type]?.includes(ability);
     const defenderTypes = types(foe);
     const effect = defenderTypes.reduce((m, t) => {
-      const code = dex.types.get(t).damageTaken?.[move.type];
-      return m * ([1, 2, 0.5, 0][code] ?? 1);
+      const code = dex.types.get(id(t))?.damageTaken?.[move.type];
+      return m * ([1, 2, 0.5, 0][code] ?? NatDexLab.effectiveness(move.type,t));
     }, 1);
     // Utility scores use the same rough scale as an accurate, neutral STAB attack.
     if (move.id === 'defog' && Object.keys(hazards).some(h =>
@@ -72,20 +72,33 @@
 
   function suggest() {
     const key = (location.pathname.slice(1) || location.hash.slice(1)).replace(/\/$/, '');
-    if (!/^battle-gen9nationaldex-/.test(key)) return '';
+    const format = /^battle-(gen([1-9])[a-z0-9]+)-/.exec(key);
+    if (!format) return '';
+    profiles = formats[format[1]] || {};
+    NatDexLab.setGeneration(Number(format[2]));
     const room = (typeof PS !== 'undefined' && PS.rooms?.[key]) || window.app?.rooms?.[key];
     const battle = room?.battle;
     const request = room?.request;
-    if (!request?.active || request.wait || battle?.ended || battle?.gameType !== 'singles') return '';
+    if (!request?.active || request.wait || battle?.ended || !['singles','doubles'].includes(battle?.gameType)) return '';
     const root = document.getElementById('room-' + key) || room.el ||
       document.querySelector('[data-roomid="' + CSS.escape(key) + '"]');
     if (!root) return '';
     const buttons = [...root.querySelectorAll('button.movebutton, button[name="chooseMove"]')]
       .filter(b => b.getClientRects().length && !b.disabled && !b.classList.contains('disabled') && b.getAttribute('aria-disabled') !== 'true');
-    const own = battle.mySide.active[0], foe = battle.farSide.active[0];
-    const server = request.side?.pokemon?.find(p => p.active);
+    const doubles = battle.gameType === 'doubles';
+    const slot = doubles ? Number(buttons[0]?.dataset.tooltip?.split('|')[2] ?? room.choice?.choices?.length ?? 0) : 0;
+    const own = (battle.nearSide || battle.mySide).active[slot];
+    const opponents = battle.farSide.active.filter(p => p && !p.fainted);
+    const targetKey = JSON.stringify([key,opponents.map(p=>p.ident || p.name)]);
+    if (target.dataset.key !== targetKey) {
+      target.replaceChildren(...opponents.map((p,i)=>new Option(p.speciesForme,String(i))));
+      target.dataset.key=targetKey;
+    }
+    target.hidden = !doubles;
+    const foe = opponents[Number(target.value) || 0];
+    const server = request.side?.pokemon?.filter(p => p.active)[slot];
     if (!own || !foe || !server || !buttons.length) return '';
-    const stateKey=JSON.stringify([key,battle.turn,battle.stepQueue?.length,server,foe.speciesForme,foe.hp,own.hp,
+    const stateKey=JSON.stringify([key,slot,target.value,battle.turn,battle.stepQueue?.length,server,foe.speciesForme,foe.hp,own.hp,
       foe.item,foe.ability,foe.boosts,own.boosts,battle.weather,battle.pseudoWeather,buttons.map(b=>b.textContent)]);
     if (cachedKey!==stateKey) {
       lab=NatDexLab.inspect(battle,own,foe,server,profiles);
@@ -102,10 +115,13 @@
     const outgoing=[];
     let best = null;
     for (const b of buttons) {
-      const label = b.firstChild?.textContent?.trim();
+      const offered = request.active[slot]?.moves?.[Number(b.value) - 1];
+      if (offered?.disabled) continue;
+      const label = b.dataset.move || offered?.move || b.firstChild?.textContent?.trim();
       const dex = battle.dex;
       const move = dex.moves.get(label || '');
       if (!move.exists) continue;
+      if (doubles && move.category !== 'Status' && ['adjacentAlly','adjacentAllyOrSelf','self'].includes(b.dataset.target)) continue;
       const [baseScore, reason] = rate(move, battle, own, foe, server, dex);
       const source = profiles[id(own.speciesForme)];
       const frequency = source?.moves[move.id] || 0;
@@ -121,10 +137,13 @@
       if (score > 0 && (!best || score > best.score)) best = {score, label, reason: reason + evidence};
     }
     const revealed=(foe.moveTrack || []).map(v=>v[0]).filter(v=>v && !v.startsWith('*'));
-    const predicted=NatDexLab.best(lab.profile?.moves,4).map(([m])=>NatDexLab.label('moves',m));
+    const seenIds=new Set(revealed.map(id));
+    const predicted=NatDexLab.best(lab.profile?.moves,Infinity).filter(([m])=>!seenIds.has(m))
+      .slice(0,Math.max(0,4-seenIds.size)).map(([m])=>NatDexLab.label('moves',m));
     const incoming=[...new Set([...revealed,...predicted])].map(m=>[m,damage(m,true),revealed.includes(m)]).filter(r=>r[1]);
     latest={outgoing,incoming,foe,guess,roster:battle.farSide.pokemon || []};
-    return best ? 'Suggested move · ' + best.label + ' — ' + best.reason : 'No clear move recommendation';
+    const matchup = doubles ? own.speciesForme+' vs '+foe.speciesForme+' · ' : '';
+    return best ? matchup+'Suggested move · ' + best.label + ' — ' + best.reason : 'No clear move recommendation';
   }
 
   const panel = document.createElement('aside');
@@ -134,11 +153,14 @@
   const details=document.createElement('details'), summary=document.createElement('summary');
   summary.textContent='Battle calculator';
   const chooser=document.createElement('select');
+  const target=document.createElement('select');
+  target.setAttribute('aria-label','Opposing Pokémon for doubles calculation');
+  target.onchange=()=>refresh();
   chooser.setAttribute('aria-label','Opponent item, ability and EV spread scenario');
   chooser.style.maxWidth='100%';
   const report=document.createElement('div');
   report.style.whiteSpace='pre-line';
-  details.append(summary,chooser,report); panel.append(headline,details);
+  details.append(summary,target,chooser,report); panel.append(headline,details);
   chooser.onchange=()=>{scenario=Number(chooser.value);refresh();};
   function display() {
     const {foe,outgoing,incoming,roster}=latest;
@@ -158,8 +180,8 @@
       'EV order: HP / Atk / Def / SpA / SpD / Spe',
       'Damage observations used: '+lab.used+' of '+lab.observations.length,
       ...lab.observations.slice(-3).map(o=>'Turn '+o.snap.turn+' · '+o.name+' · '+o.loss.toFixed(1)+'% '+(o.incoming?'taken':'dealt')),
-      '', 'Your damage (% of opponent max HP)',...outgoing.map(([m,r])=>m+'  '+fmt(r)),
-      '', 'Opponent damage (% of your max HP)',...incoming.map(([m,r,seen])=>m+'  '+fmt(r)+(seen?' · seen':' · predicted')),
+      '', 'Estimated damage for your options (% of opponent max HP)',...outgoing.map(([m,r])=>m+'  '+fmt(r)),
+      '', 'Estimated opponent damage (% of your max HP)',...incoming.map(([m,r,seen])=>m+'  '+fmt(r)+(seen?' · seen':' · predicted')),
       '', 'Opponent team · likely items',
       ...roster.map(p=>{
         const choices=NatDexLab.best(profiles[id(p.speciesForme)]?.items,2);

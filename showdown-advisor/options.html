@@ -1,9 +1,25 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>National Dex advisor data</title>
+<html lang="en"><head><meta charset="utf-8"><title>Rigdex advisor data</title>
 <style>body{font:16px/1.5 system-ui;max-width:48rem;margin:3rem auto;padding:0 1rem}input,button{font:inherit;margin:4px}input[type=url]{width:min(95%,38rem)}li{margin:.5rem 0}</style></head>
-<body><h1>National Dex advisor data</h1>
-<p>Import a Smogon Gen 9 National Dex chaos JSON by URL or from disk. Each source contributes equally to a species’ move and ability frequencies. Imports stay in this browser and update open battle tabs.</p>
+<body><h1>Rigdex advisor data</h1>
+<p>Import a Smogon format-specific chaos JSON by URL or from disk. Each source contributes equally to a species’ move and ability frequencies. Imports stay in this browser and update open battle tabs.</p>
 <form id="remote"><label>Smogon archive URL<br><input required type="url" id="url" placeholder="https://www.smogon.com/stats/YYYY-MM/chaos/gen9nationaldex-1760.json"></label><button>Import URL</button></form>
 <p><label>Import local files <input type="file" accept=".json,application/json" id="files" multiple></label></p>
 <p id="status" role="status"></p><h2>Active sources</h2><ul id="sources"></ul>
-<script src="data.js"></script><script src="options.js"></script></body></html>
+<h2>Team generator</h2>
+<p>Build a six-Pokémon draft from one archive. The builder uses species at 1% usage or higher, teammate frequencies, types and roles. Check the exported sets in Showdown’s validator for the selected format.</p>
+<label>Usage archive <select id="team-source"></select></label>
+<p><label>Smogon discussion URL for this draft <input id="guide" type="url"></label>
+<label>Pokémon supported by that discussion <input id="picks" placeholder="e.g. Gliscor, Tornadus-Therian"></label></p>
+<button id="generate">Generate team</button>
+<p id="team-note" role="status"></p><a id="rankings" hidden>SV National Dex viability rankings</a>
+<pre id="reasons" style="white-space:pre-wrap"></pre>
+<label>Showdown import <textarea id="team" readonly rows="12" style="width:100%"></textarea></label>
+<h2>National Dex replay records</h2>
+<p>The bundled tournament games come from the <a href="https://www.smogon.com/forums/threads/ndpl-vii-replays-and-usage-stats.3788032/">NDPL VII replay index</a>. For imports, select the event category yourself. Personal records count only the named player's side.</p>
+<label>Record source <select id="record-source"><option>Tournament</option><option>Rated public</option><option>Personal</option></select></label>
+<label>Personal player name <input id="player"></label>
+<label>Import public replay JSON <input type="file" id="replay" accept=".json" multiple></label>
+<label>Group by <select id="group"><option>Pokémon</option><option>Pairs</option><option>Exact preview teams</option><option>Observed moves</option></select></label>
+<p id="record-status" role="status"></p><div id="records"></div>
+<script src="vendor/calc.js"></script><script src="data.js"></script><script src="teams.js"></script><script src="options.js"></script><script src="replays.js"></script><script src="records.js"></script></body></html>

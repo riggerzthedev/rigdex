@@ -1,8 +1,8 @@
 const AdvisorData = (() => {
   const key = name => name.toLowerCase().replace(/[^a-z0-9]/g, '');
   function compact(raw) {
-    if (raw?.info?.metagame !== 'gen9nationaldex' || !raw.data || !Object.keys(raw.data).length)
-      throw new Error('Choose a Gen 9 National Dex chaos JSON file.');
+    if (!/^gen[1-9][a-z0-9]+$/.test(raw?.info?.metagame) || !raw.data || !Object.keys(raw.data).length)
+      throw new Error('Choose a Smogon chaos JSON file.');
     const profiles = Object.create(null);
     for (const [name, stats] of Object.entries(raw.data)) {
       const abilities = Object.entries(stats.Abilities || {});
@@ -19,11 +19,13 @@ const AdvisorData = (() => {
         }
         return result;
       }
-      profiles[key(name)] = {moves: frequencies(Object.entries(stats.Moves)), abilities: frequencies(abilities),
+      profiles[key(name)] = {usage: Number.isFinite(stats.usage) ? stats.usage : null,
+        teammates: frequencies(Object.entries(stats.Teammates || {}).filter(([, weight]) => weight > 0)),
+        moves: frequencies(Object.entries(stats.Moves)), abilities: frequencies(abilities),
         items: frequencies(Object.entries(stats.Items || {})), spreads: frequencies(Object.entries(stats.Spreads || {}), label => label)};
     }
     if (!Object.keys(profiles).length) throw new Error('File contains no weighted observations.');
-    return {profiles, battles: raw.info['number of battles'], cutoff: raw.info.cutoff};
+    return {profiles, format: raw.info.metagame, battles: raw.info['number of battles'], cutoff: raw.info.cutoff};
   }
   async function bundled() {
     const response = await fetch(chrome.runtime.getURL('october-2026.json'));

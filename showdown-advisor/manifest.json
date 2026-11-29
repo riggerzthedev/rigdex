@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "National Dex Move Advisor",
-  "version": "0.2.0",
+  "name": "Rigdex Move Advisor",
+  "version": "0.3.0",
   "permissions": ["storage"],
   "host_permissions": ["https://www.smogon.com/stats/*"],
   "options_ui": {"page": "options.html", "open_in_tab": true},
@@ -9,7 +9,7 @@
     "resources": ["october-2026.json"],
     "matches": ["https://play.pokemonshowdown.com/*"]
   }],
-  "description": "Local move suggestions for Gen 9 National Dex singles.",
+  "description": "Move advice, Smogon-based team drafts and National Dex replay records for Pokémon Showdown.",
   "content_scripts": [{
     "matches": ["https://play.pokemonshowdown.com/*"],
     "js": ["vendor/calc.js", "calculator.js", "advisor.js"],

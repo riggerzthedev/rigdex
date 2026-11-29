@@ -1,6 +1,8 @@
 const NatDexLab = (() => {
   const calc = NationalDexCalc;
-  const gen = calc.Generations.get(9);
+  let gen = calc.Generations.get(9);
+  function setGeneration(number) { gen = calc.Generations.get(number); }
+  function effectiveness(attack, defense) { return gen.types.get(key(attack))?.effectiveness[defense] ?? 1; }
   const stats = ['hp','atk','def','spa','spd','spe'];
   const key = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const best = (table, limit) => Object.entries(table || {}).sort((a,b) => b[1]-a[1]).slice(0,limit);
@@ -26,10 +28,10 @@ const NatDexLab = (() => {
   const builds = new Map();
   function ownBuild(name, server, level) {
     const targets = [Number(server.condition?.split('/')[1]?.split(' ')[0]), ...stats.slice(1).map(s => server.stats?.[s])];
-    const cacheKey = [name,level,...targets].join('|');
+    const cacheKey = [gen.num,name,level,...targets].join('|');
     if (builds.has(cacheKey)) return builds.get(cacheKey);
     const base = gen.species.get(key(name))?.baseStats;
-    if (!base || targets.some(n => !Number.isFinite(n))) return {};
+    if (gen.num < 3 || !base || targets.some(n => !Number.isFinite(n))) return {};
     for (const nature of gen.natures) {
       const evs = {}, ivs = {};
       let valid = true;
@@ -66,7 +68,7 @@ const NatDexLab = (() => {
     const terrains={electricterrain:'Electric',grassyterrain:'Grassy',mistyterrain:'Misty',psychicterrain:'Psychic'};
     const terrain=(battle.pseudoWeather || []).map(c=>terrains[key(c[0])]).find(Boolean);
     return {self,enemy:active(foe),selfSide:side(own),enemySide:side(foe),ownSlot:own.side.sideid || ('p'+(own.side.n+1)),
-      weather:weather[key(battle.weather)],terrain,turn:battle.turn};
+      weather:weather[key(battle.weather)],terrain,turn:battle.turn,gameType:battle.gameType==='doubles'?'Doubles':'Singles'};
   }
   function pokemon(p, guess) {
     let build=p.build;
@@ -87,7 +89,7 @@ const NatDexLab = (() => {
     const [attacker,defender,atkSide,defSide]=incoming ? [foe,own,s.enemySide,s.selfSide] : [own,foe,s.selfSide,s.enemySide];
     const move=new calc.Move(gen,name,{ability:attacker.ability,item:attacker.item,species:attacker.name});
     if (move.category==='Status') return null;
-    const field=new calc.Field({weather:s.weather,terrain:s.terrain,attackerSide:atkSide,defenderSide:defSide});
+    const field=new calc.Field({gameType:s.gameType,weather:s.weather,terrain:s.terrain,attackerSide:atkSide,defenderSide:defSide});
     const [lo,hi]=calc.calculate(gen,attacker,defender,move,field).range();
     return [100*lo/defender.maxHP(),100*hi/defender.maxHP()];
   }
@@ -115,7 +117,7 @@ const NatDexLab = (() => {
     let move, target, incoming, health;
     for (const line of lines) {
       const [,cmd,a,b,c,...tags]=line.split('|');
-      if (['','t:','upkeep','-supereffective','-resisted','-anim','-message'].includes(cmd)) continue;
+      if (['','t:','inactive','inactiveoff','c','c:','upkeep','-supereffective','-resisted','-anim','-message'].includes(cmd)) continue;
       if (cmd==='move') {
         if (move) break;
         move=b; target=c; incoming=a.slice(0,2)!==snap.ownSlot;
@@ -139,7 +141,7 @@ const NatDexLab = (() => {
     const identity=(foe.searchid || foe.ident || foe.name)+'|'+foe.speciesForme;
     const log=battle.stepQueue || [];
     const prev=state.last;
-    if (prev && prev.turn!==battle.turn && log.length>=prev.index) {
+    if (battle.gameType!=='doubles' && prev && prev.turn!==battle.turn && log.length>=prev.index) {
       const results=hits(log.slice(prev.index),prev.snap);
       if (results.length && prev.snap.self.build?.evs) {
         const list=state.history.get(prev.identity) || [];
@@ -169,5 +171,5 @@ const NatDexLab = (() => {
     rows.sort((a,b)=>(b.score ?? b.prior)-(a.score ?? a.prior));
     return {snap,rows,profile,used,observations,identity};
   }
-  return {inspect,range,label,best,observed,candidates};
+  return {inspect,range,label,best,observed,candidates,setGeneration,effectiveness};
 })();

@@ -1,0 +1,180 @@
+[
+  {
+    "id": "smogtours-gen9nationaldex-969637",
+    "format": "gen9nationaldex",
+    "source": "Tournament",
+    "records": [
+      {
+        "team": [
+          "Garchomp",
+          "Gholdengo",
+          "Meowscarada",
+          "Moltres",
+          "Tapu Lele",
+          "Urshifu-*"
+        ],
+        "moves": [
+          "Aqua Jet",
+          "Defog",
+          "Flower Trick",
+          "Hex",
+          "Never-Ending Nightmare",
+          "Psyshock",
+          "Recover",
+          "Roost",
+          "Stealth Rock",
+          "Surging Strikes",
+          "U-turn"
+        ],
+        "won": false
+      },
+      {
+        "team": [
+          "Enamorus",
+          "Glimmora",
+          "Iron Crown",
+          "Iron Hands",
+          "Meowscarada",
+          "Ting-Lu"
+        ],
+        "moves": [
+          "Earth Power",
+          "Flower Trick",
+          "Ice Punch",
+          "Knock Off",
+          "Moonblast",
+          "Mortal Spin",
+          "Stealth Rock",
+          "Sucker Punch",
+          "Tachyon Cutter",
+          "Triple Axel"
+        ],
+        "won": true
+      }
+    ]
+  },
+  {
+    "id": "smogtours-gen9nationaldex-969043",
+    "format": "gen9nationaldex",
+    "source": "Tournament",
+    "records": [
+      {
+        "team": [
+          "Diancie",
+          "Kingambit",
+          "Landorus-Therian",
+          "Ogerpon-Wellspring",
+          "Volcarona",
+          "Zamazenta-*"
+        ],
+        "moves": [
+          "Body Press",
+          "Bug Buzz",
+          "Diamond Storm",
+          "Fiery Dance",
+          "Heavy Slam",
+          "Iron Defense",
+          "Ivy Cudgel",
+          "Knock Off",
+          "Moonblast",
+          "Pursuit",
+          "Quiver Dance",
+          "Savage Spin-Out",
+          "Stealth Rock",
+          "Substitute",
+          "Sucker Punch",
+          "Swords Dance",
+          "Synthesis",
+          "Taunt",
+          "Trailblaze",
+          "U-turn"
+        ],
+        "won": false
+      },
+      {
+        "team": [
+          "Celesteela",
+          "Clefable",
+          "Ting-Lu",
+          "Tornadus-Therian",
+          "Toxapex",
+          "Zamazenta-*"
+        ],
+        "moves": [
+          "Bleakwind Storm",
+          "Close Combat",
+          "Haze",
+          "Heavy Slam",
+          "Ice Fang",
+          "Moonblast",
+          "Protect",
+          "Recover",
+          "Scald",
+          "Stealth Rock",
+          "Taunt",
+          "Toxic",
+          "U-turn"
+        ],
+        "won": true
+      }
+    ]
+  },
+  {
+    "id": "smogtours-gen9nationaldex-969555",
+    "format": "gen9nationaldex",
+    "source": "Tournament",
+    "records": [
+      {
+        "team": [
+          "Glimmora",
+          "Great Tusk",
+          "Kyurem",
+          "Scizor",
+          "Tornadus-Therian",
+          "Volcanion"
+        ],
+        "moves": [
+          "Bleakwind Storm",
+          "Bullet Punch",
+          "Flamethrower",
+          "Freeze-Dry",
+          "Headlong Rush",
+          "Ice Beam",
+          "Knock Off",
+          "Rapid Spin",
+          "Roost",
+          "Stealth Rock",
+          "Steam Eruption",
+          "Substitute",
+          "Swords Dance"
+        ],
+        "won": false
+      },
+      {
+        "team": [
+          "Aerodactyl",
+          "Ferrothorn",
+          "Slowking-Galar",
+          "Terapagos",
+          "Ting-Lu",
+          "Urshifu-*"
+        ],
+        "moves": [
+          "Chilly Reception",
+          "Close Combat",
+          "Dual Wingbeat",
+          "Earthquake",
+          "Power Whip",
+          "Rapid Spin",
+          "Sludge Bomb",
+          "Spikes",
+          "Stealth Rock",
+          "Stone Edge",
+          "Tera Starstorm",
+          "U-turn"
+        ],
+        "won": true
+      }
+    ]
+  }
+]
