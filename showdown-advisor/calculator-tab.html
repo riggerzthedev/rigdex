@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rigdex Battle Calculator</title>
+  <style>
+    :root { color-scheme: light dark; font: 16px/1.55 system-ui, sans-serif; }
+    main { max-width: 48rem; margin: 3rem auto; padding: 0 1rem; }
+    h1 { font-size: 1.6rem; margin-bottom: .5rem; }
+    #advice { padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; }
+    select { max-width: 100%; font: inherit; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Rigdex Battle Calculator</h1>
+    <p id="advice" role="status">Waiting for Showdown to send battle data.</p>
+    <label id="scenario-label" hidden>Opponent scenario <select id="scenario"></select></label>
+    <pre id="report"></pre>
+  </main>
+  <script src="calculator-tab.js"></script>
+</body>
+</html>

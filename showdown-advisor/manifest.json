@@ -1,7 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Rigdex Move Advisor",
-  "version": "0.3.1",
+  "version": "0.3.2",
+  "background": {"service_worker": "calculator-tab-worker.js"},
   "permissions": ["storage"],
   "host_permissions": ["https://www.smogon.com/stats/*"],
   "options_ui": {"page": "options.html", "open_in_tab": true},
