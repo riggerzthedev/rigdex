@@ -56,3 +56,43 @@ test('overlapping damage ranges retain two sets; item reveal supersedes both pri
   foe.item='Life Orb';
   assert.ok(lab.inspect(battle,own,foe,server,profile).rows.every(r=>r.item==='lifeorb'));
 });
+test('singles team preview recommends a lead before active moves and hides it after selection',()=>{
+  const elements = [];
+  const roomId = 'battle-gen9nationaldex-123';
+  const gen = vm.runInContext('NationalDexCalc.Generations.get(9)',context);
+  const dex = Object.fromEntries(['species','moves'].map(table=>[table,{get(name) {
+    const value = gen[table].get(name.toLowerCase().replace(/[^a-z0-9]/g,''));
+    return {...value,exists:!!value};
+  }}]));
+  const room = {
+    battle:{gameType:'singles',dex,farSide:{pokemon:[{speciesForme:'Garchomp'}]}},
+    request:{teamPreview:true,side:{pokemon:[
+      {details:'Melmetal',moves:['thunderpunch']},
+      {details:'Keldeo, L100',moves:['icywind','surf'],item:'Choice Scarf'}
+    ]}},
+    choice:{done:0}
+  };
+  let refresh;
+  Object.assign(context,{
+    location:{pathname:'/'+roomId},
+    window:{app:{rooms:{[roomId]:room}},addEventListener() {}},
+    setInterval(callback) { refresh=callback; },
+    document:{
+      createElement(tag) {
+        const element = {tag,style:{},append() {},setAttribute() {},remove() { this.isConnected=false; }};
+        elements.push(element);
+        return element;
+      },
+      getElementById:()=>({}),
+      body:{append(panel) { panel.isConnected=true; }}
+    }
+  });
+  vm.runInContext(read('advisor.js'),context);
+  refresh();
+  assert.match(elements[1].textContent,/Suggested lead · Keldeo/);
+  assert.ok(elements[0].isConnected);
+  assert.ok(elements[2].hidden);
+  room.choice.done=1;
+  refresh();
+  assert.equal(elements[0].isConnected,false);
+});

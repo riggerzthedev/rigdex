@@ -1,6 +1,6 @@
 # Rigdex Move Advisor
 
-In Chrome or Edge, open the extensions manager, enable Developer mode, select **Load unpacked**, and choose this folder. Refresh Pokémon Showdown and open a Gen 9 National Dex singles battle. The recommendation appears when your move buttons are visible. All moves are submitted by the player.
+In Chrome or Edge, open the extensions manager, enable Developer mode, select **Load unpacked**, and choose this folder. Refresh Pokémon Showdown and open a Gen 9 National Dex singles battle. At team preview, **Suggested lead** weighs your moves, Speed, and opening utility against the shown roster and estimates likely opposing moves from the format's usage data. **Suggested move** appears when your move buttons are visible. You select the lead and submit each move.
 
 Expand **Battle calculator** for outgoing and incoming damage as percentages of maximum HP. Select an opponent scenario to compare items, abilities, natures and EVs. The default scenario is the highest-scoring current estimate. The team preview lists likely items for each visible opponent. Seen moves are labeled separately from statistical predictions.
 

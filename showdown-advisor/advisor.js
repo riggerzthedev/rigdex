@@ -6,15 +6,84 @@
   const stage = n => n >= 0 ? (2 + n) / 2 : 2 / (2 - n);
   const types = pokemon => pokemon.getTypes().flat().filter(Boolean);
   let formats = {}, profiles = {};
-  let cachedKey = '', lab, scenario = 0, latest;
+  let cachedKey = '', lab, scenario = 0, latest, leadCache;
   window.addEventListener('natdex-advisor-data', event => {
-    if (typeof event.detail === 'string') { formats = JSON.parse(event.detail); cachedKey=''; }
+    if (typeof event.detail === 'string') {
+      formats = JSON.parse(event.detail);
+      cachedKey = '';
+      leadCache = undefined;
+    }
   });
   const absorbs = {
     Ground: ['levitate'], Water: ['waterabsorb', 'stormdrain', 'dryskin'],
     Fire: ['flashfire', 'wellbakedbody'], Electric: ['voltabsorb', 'lightningrod', 'motordrive'],
     Grass: ['sapsipper']
   };
+  const openingMoves = {
+    stealthrock: 'Stealth Rock', spikes: 'Spikes', toxicspikes: 'Toxic Spikes',
+    stickyweb: 'Sticky Web', uturn: 'U-turn', voltswitch: 'Volt Switch',
+    flipturn: 'Flip Turn', partingshot: 'Parting Shot', taunt: 'Taunt'
+  };
+
+  function suggestLead(battle, request, room, key) {
+    if (battle.gameType !== 'singles' || room.choice?.done || room.choice?.waiting) return '';
+    const roster = battle.farSide?.pokemon || [];
+    const previewKey = JSON.stringify([key, request.side?.pokemon, roster.map(p => p.speciesForme)]);
+    if (leadCache?.key === previewKey) return leadCache.advice;
+    const opponents = roster.map(p => {
+      const preview = p.speciesForme;
+      const species = battle.dex.species.get(preview?.replace(/-\*$/, '') || '');
+      if (!species.exists) return null;
+      const profile = profiles[id(preview)] || profiles[species.id];
+      const moves = NatDexLab.best(profile?.moves, 6)
+        .map(([name, frequency]) => ({move: battle.dex.moves.get(name), frequency}))
+        .filter(({move}) => move.exists && move.category !== 'Status' && move.basePower);
+      return {species, moves};
+    }).filter(Boolean);
+    if (!opponents.length) return '';
+
+    function pressure(move, attacker, defender) {
+      const effectiveness = defender.types.reduce((factor, type) =>
+        factor * NatDexLab.effectiveness(move.type, type), 1);
+      return move.basePower * (attacker.types.includes(move.type) ? 1.5 : 1) * effectiveness *
+        (typeof move.accuracy === 'number' ? move.accuracy / 100 : 1);
+    }
+
+    let best;
+    for (const pokemon of request.side?.pokemon || []) {
+      if (pokemon.condition === '0 fnt' || pokemon.condition?.endsWith(' fnt')) continue;
+      const species = battle.dex.species.get(pokemon.details?.split(',')[0] || '');
+      if (!species.exists) continue;
+      const moves = (pokemon.moves || []).map(m => battle.dex.moves.get(m)).filter(m => m.exists);
+      const damaging = moves.filter(m => m.category !== 'Status' && m.basePower);
+      const utility = moves.find(m => Object.hasOwn(openingMoves, m.id));
+      const item = id(pokemon.item);
+      const speed = (pokemon.stats?.spe || 2 * species.baseStats.spe + 36) * (item === 'choicescarf' ? 1.5 : 1);
+      const matchups = opponents.map(({species: foe, moves: predicted}) => {
+        const attack = Math.max(0, ...damaging.map(m => Math.min(220, pressure(m, species, foe))));
+        const threat = predicted.length ? Math.max(...predicted.map(({move, frequency}) =>
+          pressure(move, foe, species) * (0.65 + 0.35 * frequency))) :
+          Math.max(...foe.types.map(type => pressure({type, basePower: 80}, foe, species)));
+        const faster = speed > 2 * foe.baseStats.spe + 99;
+        return {name: foe.name, attack, score: attack - Math.min(300, threat) * .7 + (faster ? 22 : 0)};
+      });
+      const worst = matchups.reduce((a, b) => a.score <= b.score ? a : b);
+      const average = matchups.reduce((sum, m) => sum + m.score, 0) / matchups.length;
+      const score = .7 * average + .3 * worst.score + (utility ? 22 : 0) + (item === 'focussash' ? 15 : 0);
+      if (!best || score > best.score) best = {species, utility, item, matchups, worst, score};
+    }
+    if (!best) return '';
+    const covered = best.matchups.filter(m => m.attack >= 120).length;
+    const reasons = [];
+    if (best.utility) reasons.push(openingMoves[best.utility.id] + ' gives you an opening option');
+    if (best.item === 'focussash') reasons.push('Focus Sash offers insurance at full HP');
+    if (covered) reasons.push('strong move coverage into ' + covered + ' of ' + opponents.length + ' shown opponents');
+    if (!reasons.length) reasons.push('best overall matchup score against the shown team');
+    if (best.worst.score < 0) reasons.push('watch for ' + best.worst.name + ' as a lead');
+    const advice = 'Suggested lead · ' + best.species.name + ' — ' + reasons.join(' · ');
+    leadCache = {key: previewKey, advice};
+    return advice;
+  }
 
   function rate(move, battle, own, foe, server, dex) {
     const remaining = hp(own);
@@ -71,6 +140,7 @@
   }
 
   function suggest() {
+    latest = undefined;
     const key = (location.pathname.slice(1) || location.hash.slice(1)).replace(/\/$/, '');
     const format = /^battle-(gen([1-9])[a-z0-9]+)-/.exec(key);
     if (!format) return '';
@@ -79,10 +149,12 @@
     const room = (typeof PS !== 'undefined' && PS.rooms?.[key]) || window.app?.rooms?.[key];
     const battle = room?.battle;
     const request = room?.request;
-    if (!request?.active || request.wait || battle?.ended || !['singles','doubles'].includes(battle?.gameType)) return '';
+    if (!request || request.wait || battle?.ended || !['singles','doubles'].includes(battle?.gameType)) return '';
     const root = document.getElementById('room-' + key) || room.el ||
       document.querySelector('[data-roomid="' + CSS.escape(key) + '"]');
     if (!root) return '';
+    if (request.teamPreview || request.requestType === 'team') return suggestLead(battle, request, room, key);
+    if (!request.active) return '';
     const buttons = [...root.querySelectorAll('button.movebutton, button[name="chooseMove"]')]
       .filter(b => b.getClientRects().length && !b.disabled && !b.classList.contains('disabled') && b.getAttribute('aria-disabled') !== 'true');
     const doubles = battle.gameType === 'doubles';
@@ -199,6 +271,7 @@
     }
     if (!advice) { panel.remove(); return; }
     if (headline.textContent !== advice) headline.textContent = advice;
+    details.hidden = !latest;
     if (details.open && latest) display();
     if (!panel.isConnected) document.body.append(panel);
   }
