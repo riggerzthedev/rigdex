@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Rigdex Move Advisor",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "permissions": ["storage"],
   "host_permissions": ["https://www.smogon.com/stats/*"],
   "options_ui": {"page": "options.html", "open_in_tab": true},
